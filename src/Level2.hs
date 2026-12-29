@@ -35,7 +35,11 @@ instance Foldable InorderTraversal where
         Leaf1 -> mempty
         Node1 l x r -> go l <> f x <> go r
 
-todoImpl ''Traversable ''InorderTraversal
+instance Traversable InorderTraversal where
+  traverse f (InorderTraversal tree) = InorderTraversal <$> go tree
+    where
+      go Leaf1 = pure Leaf1
+      go (Node1 l x r) = Node1 <$> go l <*> f x <*> go r
 
 -- Красивая печать дерева для примеров в GHCi.
 deriving stock instance Generic (Tree1 a)
@@ -80,7 +84,7 @@ parseBinOp = Plus <$ token "+" <|> Minus <$ token "-" <|> Mult <$ token "*"
 -- runMyParser parsePolish (tokenize "+ + 1") == Nothing
 
 parsePolish :: MyParser Expr
-parsePolish = todo "parsePolish"
+parsePolish = parseConst <|> (BinOp <$> parseBinOp <*> parsePolish <*> parsePolish)
 
 
 -- 2.3. Цепочка операций.
@@ -90,7 +94,7 @@ parsePolish = todo "parsePolish"
 --   == BinOp Minus (BinOp Minus (Const 8) (Const 3)) (Const 1)
 
 assembleChain :: Expr -> [(BinOp, Expr)] -> Expr
-assembleChain = todo "assembleChain"
+assembleChain = foldl' (\left (op, right) -> BinOp op left right)
 
 
 -- 2.4. Явные скобки.
@@ -104,7 +108,11 @@ assembleChain = todo "assembleChain"
 -- На "1 + 2" результат Just (["+", "2"], Const 1), на "(1 +)" -- Nothing.
 
 inParens :: MyParser a -> MyParser a
-inParens = todo "inParens"
+inParens p = token "(" *> p <* token ")"
 
 parseParensExpr :: MyParser Expr
-parseParensExpr = todo "parseParensExpr"
+parseParensExpr = parseConst <|> parseVar <|> inParens inside
+  where
+    inside = combine <$> parseParensExpr <*> optional ((,) <$> parseBinOp <*> parseParensExpr)
+    combine left Nothing = left
+    combine left (Just (op, right)) = BinOp op left right
